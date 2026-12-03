@@ -14,7 +14,7 @@ PORT = int(os.environ.get('PORT', os.environ.get('SERVER_PORT', '12063')))
 PUBLIC_HOST = os.environ.get('PUBLIC_HOST', os.environ.get('DOMAIN', '')).strip()
 UUID = os.environ.get('UUID', '').strip()
 
-app = Flask(__name__, static_folder='static', template_folder='templates')
+app = Flask(__name__, static_folder=None, template_folder=None)
 app.secret_key = os.environ.get('FLASK_SECRET', '') or secrets.token_hex(32)
 app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Lax', PERMANENT_SESSION_LIFETIME=timedelta(minutes=5))
 
@@ -44,8 +44,8 @@ def login_required():
 @app.before_request
 def enforce_auth():
     p = request.path
-    public = {f'/{PANEL_PATH}/login', f'/{PANEL_PATH}/logout', '/healthz', '/static/app.css', '/static/app.js'}
-    if p in public or p.startswith('/static/') or p in ('/favicon.ico',):
+    public = {f'/{PANEL_PATH}/login', f'/{PANEL_PATH}/logout', '/healthz', '/app.css', '/app.js', '/favicon.ico'}
+    if p in public or p.startswith('/knight-assets/') or p.startswith('/assets/') or p in ('/bg.jpg','/cozybg.jpg','/home.jpg','/logo.png'):
         return None
     if not login_required():
         if p in ('/', f'/{PANEL_PATH}', f'/{PANEL_PATH}/'):
@@ -84,7 +84,7 @@ def logout():
 @app.get(f'/{PANEL_PATH}')
 @app.get(f'/{PANEL_PATH}/')
 def panel():
-    return send_from_directory(BASE / 'templates', 'index.html')
+    return send_from_directory(BASE, 'index.html')
 
 @app.get('/healthz')
 def healthz(): return jsonify(ok=True, service='Reza Panel Python')
@@ -156,23 +156,23 @@ def wg_export(): return ('# WireGuard is not enabled in this Python edition.\n',
 def legacy_assets(name):
     allowed = {'logo.png','logo.jpg','bg.jpg','bg.png','cozybg.jpg','home.jpg','app.css','app.js'}
     if name not in allowed: abort(404)
-    target = BASE / 'static' / name
+    target = BASE / name
     if not target.exists(): abort(404)
     return send_from_directory(target.parent, target.name)
 
 @app.get(f'/{PANEL_PATH}/app.css')
 @app.get('/app.css')
 @app.get('/knight-assets/app.css')
-def app_css(): return send_from_directory(BASE/'static','app.css',mimetype='text/css')
+def app_css(): return send_from_directory(BASE,'app.css',mimetype='text/css')
 
 @app.get(f'/{PANEL_PATH}/app.js')
 @app.get('/app.js')
 @app.get('/knight-assets/app.js')
-def app_js(): return send_from_directory(BASE/'static','app.js',mimetype='application/javascript')
+def app_js(): return send_from_directory(BASE,'app.js',mimetype='application/javascript')
 
 @app.get('/favicon.ico')
 def favicon():
-    p=BASE/'static'/'logo.png'
+    p=BASE/'logo.png'
     return send_from_directory(p.parent,p.name) if p.exists() else ('',204)
 
 if __name__ == '__main__':
