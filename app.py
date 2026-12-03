@@ -89,6 +89,39 @@ def panel():
 @app.get('/healthz')
 def healthz(): return jsonify(ok=True, service='Reza Panel Python')
 
+@app.get(f'/{PANEL_PATH}/api/diagnostics')
+def diagnostics():
+    """Browser-based host capability check; does not start VPN listeners."""
+    import platform, shutil, subprocess, tempfile
+    checks = {}
+    checks['python_version'] = platform.python_version()
+    checks['platform'] = platform.platform()
+    checks['data_dir'] = str(DATA)
+    checks['data_dir_writable'] = os.access(DATA, os.W_OK)
+    checks['subprocess_available'] = False
+    checks['subprocess_test'] = None
+    try:
+        r = subprocess.run(['sh', '-c', 'printf PROCESS_OK'], capture_output=True, text=True, timeout=5)
+        checks['subprocess_available'] = (r.returncode == 0 and r.stdout.strip() == 'PROCESS_OK')
+        checks['subprocess_test'] = {'returncode': r.returncode, 'stdout': r.stdout.strip(), 'stderr': r.stderr.strip()[:500]}
+    except Exception as e:
+        checks['subprocess_test'] = {'error': type(e).__name__ + ': ' + str(e)[:500]}
+    checks['engines'] = {}
+    for name in ('xray', 'sing-box', 'singbox'):
+        path = shutil.which(name)
+        checks['engines'][name] = {'found_in_path': bool(path), 'path': path}
+    checks['listen_local_test'] = False
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+            sock.bind(('127.0.0.1', 0))
+            checks['listen_local_test'] = True
+            checks['test_port'] = sock.getsockname()[1]
+    except Exception as e:
+        checks['listen_local_error'] = type(e).__name__ + ': ' + str(e)[:500]
+    checks['vpn_engine_status'] = 'not_installed_or_not_detected'
+    checks['note'] = 'This checks local process execution and local socket binding only. It does not verify public inbound ports or VPN client connectivity.'
+    return jsonify(ok=True, diagnostics=checks)
+
 @app.get('/health')
 def health():
     host = PUBLIC_HOST or request.headers.get('X-Forwarded-Host', request.host.split(':')[0])
